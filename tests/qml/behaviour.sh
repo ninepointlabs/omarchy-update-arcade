@@ -7,7 +7,7 @@ set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 stage="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/update-arcade-behaviour.XXXXXX")"
 trap 'quickshell kill -p "$stage" >/dev/null 2>&1; rm -rf "$stage"' EXIT
-cp "$root"/{Service.qml,Game.qml,Sounds.qml,Model.js,Asteroids.js} "$stage/"
+cp "$root"/{Service.qml,Game.qml,Sounds.qml,Model.js,Asteroids.js,About.js,AboutView.qml,manifest.json,LICENSE} "$stage/"
 cp "$root/tests/qml/behaviour.qml" "$stage/shell.qml"
 cp -r "$root/sounds" "$root/bin" "$stage/"
 cp -r "${OMARCHY_PATH:-/usr/share/omarchy}/shell/Commons" "$stage/"
@@ -60,6 +60,7 @@ rm -f "$save"; echo '{"version":1,"savedAt":' >"$save"; scenario corrupt 5
 rm -f "$save"; fresh -700000 >"$save"; scenario stale 5
 rm -f "$save"; fresh | sed 's/"score":4321/"score":"__proto__"/' >"$save"; scenario hostile 5
 rm -f "$save"; scenario none 5
+rm -f "$save"; scenario about 5
 
 # The shell restart: quickshell kill has to run onDestruction and the
 # blocking write has to land, before any autosave tick could have.
