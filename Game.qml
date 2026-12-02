@@ -1,5 +1,6 @@
 import QtQuick
 import "Asteroids.js" as Asteroids
+import "About.js" as About
 
 // The playfield: vector Asteroids drawn in the theme's colors. Owns the
 // keyboard while it has focus; the caller pauses it by clearing `running`.
@@ -34,6 +35,9 @@ FocusScope {
   // The same for the whole phase (title | playing | entry | over), so the
   // caller can tell a round in progress from one that is done.
   property string phase: "title"
+  // The About overlay (AboutView.qml) is up: the game holds still under it.
+  property bool aboutOpen: false
+  readonly property alias aboutView: about
   readonly property bool soundOn: sounds.item ? sounds.item.active : false
   readonly property var held: ({})
 
@@ -55,10 +59,44 @@ FocusScope {
     for (var key in held) delete held[key]
   }
 
+  // Title, game over and pause only; never initials entry or the resume prompt.
+  function openAbout() {
+    if (!running || !state || !About.canOpen(state.phase, paused, resumeOffer !== null)) return false
+    releaseKeys()
+    aboutOpen = true
+    return true
+  }
+
+  function closeAbout() {
+    releaseKeys()
+    aboutOpen = false
+    keys.forceActiveFocus()
+  }
+
+  // While About is up it gets every key: Esc (or the About key again) closes
+  // it and nothing else, the arrows scroll it, the rest do nothing.
+  function aboutKey(event) {
+    var k = event.key
+    if (k === Qt.Key_Escape || About.isAboutKey(k, event.text)) { if (!event.isAutoRepeat) closeAbout() }
+    else if (k === Qt.Key_Up || k === Qt.Key_W) about.scroll(-40)
+    else if (k === Qt.Key_Down || k === Qt.Key_S) about.scroll(40)
+    else if (k === Qt.Key_PageUp) about.scroll(-200)
+    else if (k === Qt.Key_PageDown) about.scroll(200)
+    else if (k === Qt.Key_Home) about.scroll(-Infinity)
+    else if (k === Qt.Key_End) about.scroll(Infinity)
+  }
+
+  function isModifier(key) {
+    return key === Qt.Key_Shift || key === Qt.Key_Control || key === Qt.Key_Alt || key === Qt.Key_AltGr
+      || key === Qt.Key_Meta || key === Qt.Key_Super_L || key === Qt.Key_Super_R
+  }
+
   onWidthChanged: if (state) Asteroids.resize(state, width, height); else ensureState()
   onHeightChanged: if (state) Asteroids.resize(state, width, height); else ensureState()
   onRunningChanged: {
     releaseKeys()
+    // Hidden means the keyboard is back with the update; About goes too.
+    aboutOpen = false
     if (running) {
       ensureState()
       keys.forceActiveFocus()
@@ -110,6 +148,39 @@ FocusScope {
     return true
   }
 
+  // Every key the playfield gets. A plain function so the headless tests can
+  // drive it with {key, text, isAutoRepeat}.
+  function keyPressed(event) {
+    if (root.aboutOpen) { root.aboutKey(event); return }
+    if (event.isAutoRepeat) return
+    var s = root.state
+    // The resume prompt takes only its two answers.
+    if (root.resumeOffer) {
+      if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.acceptResume()
+      else if (event.key === Qt.Key_Escape || (event.key === Qt.Key_Q && root.updateDone)) root.resumeDeclined()
+      canvas.requestPaint()
+      return
+    }
+    // Initials entry eats every key but Esc, the About key included.
+    if (event.key !== Qt.Key_Escape && root.entryKey(event)) return
+    if (About.isAboutKey(event.key, event.text) && root.openAbout()) return
+    if (event.key === Qt.Key_Escape || (event.key === Qt.Key_Q && root.updateDone)) {
+      root.hideRequested()
+    } else if (event.key === Qt.Key_M) {
+      root.muteToggled()
+    } else if (event.key === Qt.Key_P && s && s.phase === "playing") {
+      root.paused = !root.paused
+    } else if ((event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+               && s && (s.phase === "title" || s.phase === "over")) {
+      Asteroids.start(s)
+      root.paused = false
+    } else if (root.paused && event.key !== Qt.Key_Escape && !root.isModifier(event.key)) {
+      // Not on Shift alone, so Shift+/ (?) reaches About instead of resuming.
+      root.paused = false
+    }
+    root.held[event.key] = true
+  }
+
   Rectangle {
     anchors.fill: parent
     color: root.backdrop
@@ -121,34 +192,7 @@ FocusScope {
     focus: true
 
     Keys.onPressed: function(event) {
-      if (event.isAutoRepeat) { event.accepted = true; return }
-      var s = root.state
-      // The resume prompt takes only its two answers.
-      if (root.resumeOffer) {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.acceptResume()
-        else if (event.key === Qt.Key_Escape || (event.key === Qt.Key_Q && root.updateDone)) root.resumeDeclined()
-        canvas.requestPaint()
-        event.accepted = true
-        return
-      }
-      if (event.key !== Qt.Key_Escape && root.entryKey(event)) {
-        event.accepted = true
-        return
-      }
-      if (event.key === Qt.Key_Escape || (event.key === Qt.Key_Q && root.updateDone)) {
-        root.hideRequested()
-      } else if (event.key === Qt.Key_M) {
-        root.muteToggled()
-      } else if (event.key === Qt.Key_P && s && s.phase === "playing") {
-        root.paused = !root.paused
-      } else if ((event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                 && s && (s.phase === "title" || s.phase === "over")) {
-        Asteroids.start(s)
-        root.paused = false
-      } else if (root.paused && event.key !== Qt.Key_Escape) {
-        root.paused = false
-      }
-      root.held[event.key] = true
+      root.keyPressed(event)
       event.accepted = true
     }
 
@@ -164,7 +208,7 @@ FocusScope {
     onTriggered: {
       var s = root.state
       if (!s) return
-      if (!root.paused) {
+      if (!root.paused && !root.aboutOpen) {
         Asteroids.step(s, frameTime, root.input())
         root.inPlay = s.phase === "playing"
         root.phase = s.phase
@@ -184,14 +228,14 @@ FocusScope {
       target: sounds.item
       when: sounds.item !== null
       property: "active"
-      value: root.running && !root.paused && !root.muted && root.inPlay
+      value: root.running && !root.paused && !root.aboutOpen && !root.muted && root.inPlay
     }
   }
 
   // Loops follow the world each frame rather than through bindings, since
   // the game state is a plain JS object.
   FrameAnimation {
-    running: sounds.item !== null && root.running
+    running: sounds.item !== null && root.running && !root.aboutOpen
     onTriggered: {
       var s = root.state
       var board = sounds.item
@@ -339,7 +383,7 @@ FocusScope {
         // Blink while the spawn shield is up.
         if (ship.shield <= 0 || Math.floor(s.time * 8) % 2 === 0) {
           ctx.strokeStyle = root.ink
-          drawShip(ctx, ship, k, ship.thrusting && !root.paused)
+          drawShip(ctx, ship, k, ship.thrusting && !root.paused && !root.aboutOpen)
         }
       }
 
@@ -373,7 +417,7 @@ FocusScope {
         text(ctx, "ENTER to resume  ·  ESC to discard", cx, cy + 32 * k, 16 * k, "center", root.accent)
       } else if (s.phase === "title") {
         text(ctx, "ASTEROIDS", cx, height * 0.2 + 20 * k, 46 * k, "center", root.ink)
-        text(ctx, "SPACE to start", cx, height * 0.2 + 52 * k, 16 * k, "center", root.accent)
+        text(ctx, "SPACE to start   ·   F1 / ? about", cx, height * 0.2 + 52 * k, 16 * k, "center", root.accent)
         drawTable(ctx, s, cx, height * 0.2 + 92 * k, k)
         text(ctx, "← → turn   ↑ thrust   SPACE fire   ↓ hyperspace   P pause   M mute   " + (root.updateDone ? "Q / ESC exit" : "ESC back to the update"),
              cx, height - pad, 12 * k, "center", root.ink)
@@ -381,14 +425,27 @@ FocusScope {
         drawEntry(ctx, s, cx, cy, k)
       } else if (s.phase === "over") {
         text(ctx, "GAME OVER", cx, height * 0.2 + 20 * k, 40 * k, "center", root.ink)
-        text(ctx, "SPACE to play again", cx, height * 0.2 + 52 * k, 16 * k, "center", root.accent)
+        text(ctx, "SPACE to play again   ·   F1 / ? about", cx, height * 0.2 + 52 * k, 16 * k, "center", root.accent)
         drawTable(ctx, s, cx, height * 0.2 + 92 * k, k)
       } else if (root.paused) {
         text(ctx, "PAUSED", cx, cy, 34 * k, "center", root.ink)
-        text(ctx, "any key to resume", cx, cy + 30 * k, 16 * k, "center", root.accent)
+        text(ctx, "any key to resume   ·   F1 / ? about", cx, cy + 30 * k, 16 * k, "center", root.accent)
       } else if (s.rocks.length === 0) {
         text(ctx, "WAVE " + (s.level + 1), cx, cy, 30 * k, "center", root.accent)
       }
     }
+  }
+
+  // Over the canvas, not drawn in it: a real form that scrolls and clicks.
+  AboutView {
+    id: about
+    anchors.fill: parent
+    visible: root.aboutOpen
+    ink: root.ink
+    accent: root.accent
+    backdrop: root.backdrop
+    fontFamily: root.fontFamily
+    multimedia: sounds.status === Loader.Ready
+    onCloseRequested: root.closeAbout()
   }
 }

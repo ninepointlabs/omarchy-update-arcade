@@ -31,6 +31,7 @@ trap '/usr/bin/rm -rf "$stage"' EXIT
 
 /usr/bin/mkdir -p "$stage/bin"
 /usr/bin/cp "$src/manifest.json" "$src/Service.qml" "$src/Game.qml" "$src/Sounds.qml" "$src/Model.js" "$src/Asteroids.js" \
+  "$src/About.js" "$src/AboutView.qml" \
   "$src/README.md" "$src/LICENSE" "$stage/"
 /usr/bin/cp "$src/bin/update-arcade-probe" "$stage/bin/"
 /usr/bin/mkdir -p "$stage/sounds"

@@ -443,3 +443,7 @@ assert.equal(back.extra, undefined);
 assert.equal(back.rocks[0].evil, undefined);
 
 console.log("ok");
+
+// The About facts live in their own file; run them here too, so this one
+// command still covers every Node test.
+require("./about.test.cjs");

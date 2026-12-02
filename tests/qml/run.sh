@@ -6,7 +6,7 @@ set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 stage="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/update-arcade-qml.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-cp "$root"/{Service.qml,Game.qml,Sounds.qml,Model.js,Asteroids.js} "$root/tests/qml/shell.qml" "$stage/"
+cp "$root"/{Service.qml,Game.qml,Sounds.qml,Model.js,Asteroids.js,About.js,AboutView.qml,manifest.json,LICENSE} "$root/tests/qml/shell.qml" "$stage/"
 cp -r "$root/sounds" "$root/bin" "$stage/"
 cp -r "${OMARCHY_PATH:-/usr/share/omarchy}/shell/Commons" "$stage/"
 # NO_SOUND=1: stand in for a system without Qt Multimedia.

@@ -11,6 +11,30 @@ ShellRoot {
 
   Loader { id: game; source: "Game.qml"; width: 640; height: 480 }
   Loader { id: sounds; source: "Sounds.qml" }
+  // A second playfield on its title screen for the About overlay: the game
+  // has to hold still while About is up, and move again once it closes.
+  Loader { id: aboutGame; source: "Game.qml"; width: 640; height: 480 }
+  property real aboutTime: -1
+  property real aboutClosedTime: -1
+  Timer {
+    interval: 900; running: true
+    onTriggered: { aboutGame.item.running = true; aboutOpenTimer.start() }
+  }
+  Timer {
+    id: aboutOpenTimer; interval: 300
+    onTriggered: {
+      aboutGame.item.keyPressed({ key: Qt.Key_F1, text: "", isAutoRepeat: false })
+      shell.aboutTime = aboutGame.item.state.time
+      aboutCloseTimer.start()
+    }
+  }
+  Timer {
+    id: aboutCloseTimer; interval: 500
+    onTriggered: {
+      shell.aboutClosedTime = aboutGame.item.aboutOpen ? aboutGame.item.state.time : -2
+      aboutGame.item.keyPressed({ key: Qt.Key_Escape, text: "", isAutoRepeat: false })
+    }
+  }
   // Needs qs.Commons, which run.sh stages from the installed Omarchy shell.
   Loader { id: service; source: "Service.qml" }
 
@@ -41,6 +65,12 @@ ShellRoot {
     onTriggered: {
       console.log(game.status === Loader.Ready ? "OK Game.qml" : "FAIL Game.qml status " + game.status)
       console.log(service.status === Loader.Ready ? "OK Service.qml" : "FAIL Service.qml status " + service.status)
+      var ag = aboutGame.item
+      console.log(ag && ag.aboutView ? "OK AboutView.qml" : "FAIL AboutView.qml not built")
+      console.log(shell.aboutTime > 0 && shell.aboutClosedTime === shell.aboutTime
+                  ? "OK game holds still under About" : "FAIL game moved under About (" + shell.aboutTime + " -> " + shell.aboutClosedTime + ")")
+      console.log(ag && !ag.aboutOpen && ag.state.time > shell.aboutTime
+                  ? "OK game moves again once About closes" : "FAIL game did not move after About closed")
       if (service.item && service.item.updating) console.log("NOTE an omarchy update is running")
       if (sounds.status !== Loader.Ready) {
         console.log("FAIL Sounds.qml status " + sounds.status)

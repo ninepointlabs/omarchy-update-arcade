@@ -30,6 +30,7 @@ the button again, and you're back where you left off.
 | M | Mute (remembered) |
 | Esc | Back to the update |
 | Q | Close the game, once the update is complete (a letter while signing initials) |
+| F1 / ? | About: version, license, support and privacy (title, game-over and pause screens; Esc closes it) |
 
 Extra ship every 10,000 points. Every so often a flying saucer drifts across
 taking potshots: the big one (200) sprays at random, the small one (1,000)
@@ -130,10 +131,11 @@ work too.
 
 ```bash
 node tests/model.test.cjs   # game rules, saucers, sound events, prompts, score table
+node tests/about.test.cjs   # About facts alone (model.test.cjs runs them too)
 tests/probe.test.sh         # probe against fake hyprctl; no window title on any command line
 tests/qml/run.sh            # compiles the QML in a windowless Quickshell, checks sounds load
 NO_SOUND=1 tests/qml/run.sh # same without Qt Multimedia: only Sounds.qml should FAIL
-tests/qml/behaviour.sh      # finished mode and save/resume, headless; nothing shows on screen
+tests/qml/behaviour.sh      # finished mode, save/resume and the About keys, headless; nothing shows on screen
 ```
 
 `python3 tools/make-sounds.py` regenerates `sounds/`.

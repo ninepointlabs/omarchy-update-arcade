@@ -130,6 +130,73 @@ ShellRoot {
     } else if (scenario === "corrupt" || scenario === "stale" || scenario === "hostile") {
       s.apply('{"running":false}')
       later(400, function() { check("ignored and deleted", s.pendingSave === null && !s.playing && !exists()); console.log("DONE") })
+    } else if (scenario === "about") {
+      // The About overlay: where it opens, that it holds the game still and
+      // gives Esc back only to itself, and what it shows.
+      var key = function(k, text) { g.keyPressed({ key: k, text: text || "", isAutoRepeat: false }) }
+      var hidden = 0
+      g.hideRequested.connect(function() { hidden++ })
+      s.apply(run); s.showGame()
+      g.state = Asteroids.newGame(640, 480, Math.random, []); g.phase = "title"
+      key(Qt.Key_F1)
+      check("F1 opens About on the title screen", g.aboutOpen && g.aboutView.visible)
+      check("license starts hidden", g.aboutView.showLicense === false)
+      key(Qt.Key_Space); key(Qt.Key_Return)
+      check("Space and Enter do not start a game under About", g.state.phase === "title" && g.aboutOpen)
+      check("sound stays off under About", !g.soundOn)
+      later(400, function() {
+        check("version comes from manifest.json", g.aboutView.version === "0.1.3"
+              && g.aboutView.details.indexOf("Update Arcade 0.1.3\n") === 0)
+        check("license read from LICENSE", g.aboutView.licenseText.indexOf("MIT License") === 0)
+        g.aboutView.showLicense = true
+        key(Qt.Key_Escape)
+        check("Esc closes About only", !g.aboutOpen && s.playing && hidden === 0)
+        key(Qt.Key_Shift); key(Qt.Key_Slash, "?")
+        check("? opens About too", g.aboutOpen)
+        check("reopened with the license hidden", g.aboutView.showLicense === false)
+        s.finished = true
+        key(Qt.Key_Q, "q")
+        check("Q does not leave the game under About", s.playing && hidden === 0 && g.aboutOpen)
+        s.finished = false
+        key(Qt.Key_F1)
+        check("F1 again closes it", !g.aboutOpen)
+        // In play: About is for the pause screen, not mid-flight.
+        Asteroids.start(g.state); g.phase = "playing"; g.paused = false
+        key(Qt.Key_F1)
+        check("no About in unpaused play", !g.aboutOpen && !g.paused)
+        key(Qt.Key_P)
+        check("P pauses", g.paused)
+        key(Qt.Key_Shift)
+        check("Shift alone does not resume a paused round", g.paused)
+        key(Qt.Key_Slash, "?")
+        check("? opens About from pause", g.aboutOpen && g.paused)
+        key(Qt.Key_X, "x")
+        check("other keys do not resume under About", g.aboutOpen && g.paused)
+        key(Qt.Key_Escape)
+        check("Esc returns to the pause screen", !g.aboutOpen && g.paused && s.playing && hidden === 0)
+        key(Qt.Key_X, "x")
+        check("then any key resumes", !g.paused)
+        // Initials entry: letters are initials, and ? and F1 do nothing.
+        g.state.score = 4321; g.state.table = []
+        Asteroids.endGame(g.state); g.phase = g.state.phase
+        g.state.entry.since = g.state.time - 5
+        key(Qt.Key_F1); key(Qt.Key_Slash, "?")
+        check("no About during initials entry", g.state.phase === "entry" && !g.aboutOpen && g.state.entry.initials === "AAA")
+        Asteroids.signEntry(g.state, "2026-12-02"); g.phase = g.state.phase
+        key(Qt.Key_F1)
+        check("F1 opens About on game over", g.state.phase === "over" && g.aboutOpen)
+        // Hiding the game hands the keyboard back and takes About with it.
+        s.hideGame()
+        check("hiding the game closes About", !s.playing && !g.running && !g.aboutOpen)
+        key(Qt.Key_F1)
+        check("no About while the game is hidden", !g.aboutOpen)
+        // The resume prompt takes only its two answers.
+        s.showGame(); g.resumeOffer = { phase: "playing", score: 1, level: 1, lives: 1 }
+        key(Qt.Key_F1)
+        check("no About over the resume prompt", !g.aboutOpen && g.resumeOffer !== null)
+        g.resumeOffer = null
+        console.log("DONE")
+      })
     } else if (scenario === "none") {
       s.apply('{"running":false}')
       check("no save: nothing shown", !s.playing && s.place === null && !exists())
